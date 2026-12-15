@@ -5,7 +5,7 @@ OpenCode: 2.5.1 (V2, desktop app + shared background server)
 
 ## Automated tests & build
 
-- `npm test` (node --experimental-strip-types --test): 29 tests passed
+- `npm test` (node --experimental-strip-types --test): 30 tests passed
   - manifest, RPC contract import
   - server usage normalization/classification/headers
   - server native account extraction & activation wrapper
@@ -13,7 +13,7 @@ OpenCode: 2.5.1 (V2, desktop app + shared background server)
   - server plugin RPC registration/event wiring/cleanup
   - GUI format helpers (same-day/cross-day reset time, clamp, tone), i18n en/zh key parity, static GUI registration & no-token-read checks
 - `npm run typecheck`: passed (`tsc -p tsconfig.json && tsc -p tsconfig.gui.json`)
-- `npm run build`: produced `dist/gui-experimental.cjs` (~20.1 kB)
+- `npm run build`: produced `dist/gui-experimental.cjs` (~20.1 kB), `@opencode/plugin` pinned to `2.5.1`
 
 ## Local install in OpenCode
 
@@ -51,6 +51,13 @@ A fresh-context UI/UX review was run against the plugin GUI and server code. Fin
 
 - `npm test`: 29 tests passed; `npm run typecheck`: passed; `npm run build`: produced ~20.1 kB `dist/gui-experimental.cjs`.
 - Touched `~/.config/opencode/opencode.jsonc` to trigger live reload; OpenCode log shows `loading plugin` for `.../opencode-go-switcher/src/index.ts`; live RPC `status` after reload returned: 小号 active ok (5h 12%), 大号 rate_limited.
+
+## Final whole-branch review (fresh subagent)
+
+- No Critical issues. One Important issue fixed: `switchAccount` previously awaited post-activation account listing/quota fetch before emitting `switched`, so a transient listing failure after activation could report `switch_failed`/`rpc.internal` even though the account switched, and happy-path switches were blocked on quota network calls. Fix: emit `switched` immediately after `activateCredential`, return a fast cached/fallback state (no blocking fetch), and let the GUI refresh status in the background; test `switchAccount emits switched right after activation even if post-switch listing fails` failed first then passed.
+- Re-graded Minor→Important and fixed: README token-handling wording made accurate (token read in server memory only for usage request, never persisted/RPC/GUI/logged); `@opencode/plugin` devDependency pinned to `2.5.1` per plan constraint.
+- Deferred minors (recorded in ledger): `no_subscription` tone is warning rather than plan wording danger; refresh row shown with zero accounts; `refresh` emits `changed` before forced fetch finishes; `loading` edge after mutation-before-first-status; GUI arbitration/classification logic lacks behavioral unit tests (static smoke only); sanitized credentialID command-id collision edge; `connection.active()` failure shows no active account rather than unknown.
+- Live re-verification after final fix: `switchAccount` 小号→大号→小号 returned 200 with `activeCredentialID` updated each time; `GET /api/credential` showed active flags flip and return to original state (小号 active).
 
 ## UX / visual verification
 
