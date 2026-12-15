@@ -220,7 +220,12 @@ export default Plugin.define({
       } finally {
         setBusy("")
       }
-      if (failedSwitch && !ctx.signal.aborted) void loadStatus()
+      if (!failedSwitch && !ctx.signal.aborted) {
+        setLoading(false)
+        void loadStatus()
+      } else if (failedSwitch && !ctx.signal.aborted) {
+        void loadStatus()
+      }
     }
 
     async function refreshAccount(credentialID?: string): Promise<void> {

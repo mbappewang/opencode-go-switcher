@@ -55,6 +55,7 @@ export function createService(deps: ServiceDeps) {
   const inflight = new Map<string, Promise<UsageState>>()
   const generations = new Map<string, number>()
   let switchChain: Promise<unknown> = Promise.resolve()
+  let lastState: SwitcherState | null = null
   let disposed = false
   let emit: Emit = () => {}
 
@@ -120,7 +121,12 @@ export function createService(deps: ServiceDeps) {
     }
   }
 
-  async function collectState(forceAll: boolean, forceIDs?: Set<string>): Promise<SwitcherState> {
+  async function collectState(
+    forceAll: boolean,
+    forceIDs?: Set<string>,
+    options: { allowFetch?: boolean } = {},
+  ): Promise<SwitcherState> {
+    const allowFetch = options.allowFetch !== false
     const accounts = await listAccounts(deps.integration)
     const states = await Promise.all(accounts.map(async (account): Promise<AccountState> => {
       const base = {
@@ -132,13 +138,23 @@ export function createService(deps: ServiceDeps) {
       }
       if (account.needsAuth) return { ...base, credential: "needs_login" }
       if (!account.token) return { ...base, credential: "unavailable" }
+      if (!allowFetch) {
+        const cached = cache.get(account.id)
+        if (cached) {
+          const credential: CredentialState = cached.result.status === "needs_login" ? "needs_login" : "ok"
+          return { ...base, credential, usage: cached.result }
+        }
+        return { ...base, credential: "ok" }
+      }
       const force = forceAll || (forceIDs?.has(account.id) ?? false)
       const usage = await loadUsage(account, force)
       const credential: CredentialState = usage.status === "needs_login" ? "needs_login" : "ok"
       return { ...base, credential, usage }
     }))
     const active = states.find((item) => item.active)
-    return { activeCredentialID: active?.id ?? "", accounts: states }
+    const result: SwitcherState = { activeCredentialID: active?.id ?? "", accounts: states }
+    lastState = result
+    return result
   }
 
   async function status(input: { force?: boolean } = {}): Promise<SwitcherState> {
@@ -156,9 +172,18 @@ export function createService(deps: ServiceDeps) {
         throw new SwitchError("switch_failed", credentialID, "Could not activate credential")
       }
       cache.delete(credentialID)
-      const state = await collectState(false)
       await notify("switched")
-      return state
+      try {
+        return await collectState(false, undefined, { allowFetch: false })
+      } catch {
+        if (lastState) {
+          return {
+            activeCredentialID: credentialID,
+            accounts: lastState.accounts.map((item) => ({ ...item, active: item.id === credentialID })),
+          }
+        }
+        return { activeCredentialID: credentialID, accounts: [] }
+      }
     })
   }
 
@@ -197,6 +222,7 @@ export function createService(deps: ServiceDeps) {
     cache.clear()
     inflight.clear()
     generations.clear()
+    lastState = null
     emit = () => {}
   }
 

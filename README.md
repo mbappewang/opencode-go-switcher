@@ -33,14 +33,14 @@ OpenCode 会实时加载配置；如果桌面端未立即出现胶囊，请重�
 
 - 插件列出 `OpenCode` 集成（integrationID `opencode`）下已保存的凭据账号（当前本机为 `大号`、`小号`）。
 - 新增账号或重新登录**复用 OpenCode 自带账号管理**，例如在终端执行 `opencode auth login`（或在 OpenCode 账号界面操作）。
-- 插件不读取/保存 token，不删除或修改凭据，只调用 OpenCode 的激活接口 (API 只返回标签、邮箱、workspace 与额度数字)。
+- 插件不保存、不记录 token：仅在服务端进程内读取 access token 用于请求额度接口，不通过 RPC、GUI 或日志暴露；不删除或修改凭据，只调用 OpenCode 的激活接口（RPC 只返回标签、邮箱、workspace 与额度数字）。
 
 ## 限制
 
 - 仅支持手动全局切换，不做 429 自动切换/自动重试。
 - 仅提供 Desktop GUI + Server（不含 TUI 界面）。
 - 依赖 OpenCode V2 的实验性 GUI 插件 API；在 OpenCode 2.5.1 上开发与验证，升级 OpenCode 后如 API 变化需同步适配。
-- 额度状态来自 `https://opencode.ai/inference/go/v1/usage`，仅对已订阅 Go 的账号显示；需要登录/无订阅/网络错误分别标注。
+- 额度状态来自 `https://opencode.ai/inference/go/v1/usage`；已订阅 Go 的账号显示三档百分比，未订阅的账号显示「无 Go 订阅」，需要登录或网络错误也会分别标注。
 - OpenCode 负责 token 生命周期；若某账号 access 过期，额度查询可能显示「需重新登录」，在 OpenCode 账号管理重新登录即可。
 
 ## 开发

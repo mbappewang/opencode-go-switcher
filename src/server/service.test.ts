@@ -170,3 +170,34 @@ test("switchAccount serializes concurrent switches", async () => {
   assert.equal(calls.filter((c) => c.startsWith("activate:")).length, 2)
   assert.equal(emitted.length, 2)
 })
+
+test("switchAccount emits switched right after activation even if post-switch listing fails", async () => {
+  const calls: string[] = []
+  let getCalls = 0
+  let activeID = "cred_b"
+  const integration = {
+    async get() {
+      getCalls += 1
+      if (getCalls >= 2) throw new Error("listing failed after activation")
+      return { data: { connections: [
+        { type: "credential", id: "cred_a", label: "大号", method: "oauth" },
+        { type: "credential", id: "cred_b", label: "小号", method: "oauth" },
+      ] } }
+    },
+    connection: {
+      async active() { return { type: "credential", id: activeID } },
+      async resolve(conn: unknown) {
+        const id = (conn as { id: string }).id
+        return { type: "oauth", access: `tok_${id}`, metadata: { email: `${id}@example.com` } }
+      },
+    },
+  }
+  const credential = { async activate(input: { credentialID: string }) { calls.push(`activate:${input.credentialID}`); activeID = input.credentialID } }
+  const service = createService({ integration: integration as never, credential: credential as never, fetchImpl: (async () => json(200, usageBody())) as typeof fetch, now: () => 1000 })
+  const emitted: string[] = []
+  service.setEmit((reason) => { emitted.push(reason) })
+  const state = await service.switchAccount("cred_a")
+  assert.equal(calls.includes("activate:cred_a"), true)
+  assert.equal(emitted.at(-1), "switched")
+  assert.equal(state.activeCredentialID, "cred_a")
+})
