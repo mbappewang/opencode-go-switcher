@@ -1,0 +1,34 @@
+{
+  "name": "opencode-go-switcher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Switch OpenCode Go accounts and show 5h / weekly / monthly quota in OpenCode Desktop.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./rpc": "./src/rpc.ts"
+  },
+  "files": [
+    "src",
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --experimental-strip-types --test $(find src -name '*.test.ts')",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.gui.json",
+    "build": "vite build"
+  },
+  "engines": {
+    "node": ">=20",
+    "opencode": ">=2.5.0"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.5.1",
+    "@types/node": "^26.6.12",
+    "solid-js": "^1.9.21",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-solid": "^2.11.17"
+  }
+}
