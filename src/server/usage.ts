@@ -59,13 +59,24 @@ export function normalizeUsage(payload: unknown): UsageWindows {
 }
 
 export function usageLimited(windows: UsageWindows): boolean {
-  return WINDOWS.some((key) => windows[key].status === "rate-limited" || windows[key].percent >= 100)
+  return WINDOWS.some((key) => {
+    const status = windows[key].status.toLowerCase()
+    return status === "rate-limited" || status === "rate_limited" || status === "limited" || windows[key].percent >= 100
+  })
+}
+
+function cancelBody(response: Response): void {
+  try {
+    const cancel = response.body?.cancel?.()
+    if (cancel && typeof cancel.catch === "function") cancel.catch(() => {})
+  } catch {}
 }
 
 export async function fetchGoUsage(input: {
   token: string
   orgID?: string
   fetchImpl?: typeof fetch
+  signal?: AbortSignal
 }): Promise<UsageFetchOk | UsageFetchErr> {
   const fetchImpl = input.fetchImpl ?? fetch
   const headers: Record<string, string> = {
@@ -74,18 +85,21 @@ export async function fetchGoUsage(input: {
     "user-agent": USER_AGENT,
   }
   if (input.orgID) headers["x-opencode-org-id"] = input.orgID
-  const signal = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+  const timeout = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
     ? AbortSignal.timeout(8000)
     : undefined
+  const signal = input.signal && timeout && typeof AbortSignal.any === "function"
+    ? AbortSignal.any([input.signal, timeout])
+    : (input.signal ?? timeout)
   let response: Response
   try {
     response = await fetchImpl(ENDPOINT, { method: "GET", headers, signal })
   } catch {
     return { ok: false, kind: "error" }
   }
-  if (response.status === 401) return { ok: false, kind: "unauthorized" }
-  if (response.status === 403) return { ok: false, kind: "no_subscription" }
-  if (!response.ok) return { ok: false, kind: "error" }
+  if (response.status === 401) { cancelBody(response); return { ok: false, kind: "unauthorized" } }
+  if (response.status === 403) { cancelBody(response); return { ok: false, kind: "no_subscription" } }
+  if (!response.ok) { cancelBody(response); return { ok: false, kind: "error" } }
   let payload: unknown
   try {
     payload = await response.json()

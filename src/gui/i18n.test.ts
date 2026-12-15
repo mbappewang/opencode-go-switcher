@@ -11,7 +11,7 @@ test("en and zh dictionaries have the same keys and required copy", () => {
     "switching", "refresh", "refreshing", "refreshAll", "updatedAt", "statusOk", "rateLimited",
     "needsLogin", "noSubscription", "staleNote", "quota5h", "quotaWeekly", "quotaMonthly",
     "quota5hShort", "quotaWeeklyShort", "quotaMonthlyShort", "resets", "switchSuccess",
-    "refreshSuccess", "switchFailed", "refreshFailed", "bindHint", "noAccounts", "openSettings",
+    "refreshSuccess", "refreshStale", "switchFailed", "switchNotFound", "refreshFailed", "bindHint", "noAccounts", "openSettings",
   ] as const
   for (const key of required) {
     assert.equal(typeof I18N.en[key as keyof typeof I18N.en], "string", `en ${key}`)

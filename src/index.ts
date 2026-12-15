@@ -6,7 +6,6 @@ const EVENT_TYPES = [
   "credential.switched",
   "credential.updated",
   "integration.updated",
-  "config.updated",
 ] as const
 
 export default Plugin.define({

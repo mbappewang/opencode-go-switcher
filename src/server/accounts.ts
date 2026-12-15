@@ -5,6 +5,7 @@ export interface ConnectionLike {
   id?: unknown
   label?: unknown
   method?: unknown
+  status?: unknown
 }
 
 export interface IntegrationLike {
@@ -27,6 +28,7 @@ export interface ResolvedAccount {
   orgID: string
   token: string
   active: boolean
+  needsAuth: boolean
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "")
@@ -60,12 +62,7 @@ export function extractCredentialValue(value: unknown): { token: string; email: 
 }
 
 export async function listAccounts(integration: IntegrationLike): Promise<ResolvedAccount[]> {
-  let response: unknown
-  try {
-    response = await integration.get?.({ integrationID: INTEGRATION_ID })
-  } catch {
-    return []
-  }
+  const response: unknown = await integration.get?.({ integrationID: INTEGRATION_ID })
   const connections = extractConnections(response).filter(
     (connection): connection is ConnectionLike & { type: "credential"; id: string } =>
       Boolean(connection)
@@ -91,7 +88,10 @@ export async function listAccounts(integration: IntegrationLike): Promise<Resolv
     }
     const id = connection.id
     const email = resolved?.email ?? ""
-    const label = text(connection.label) || email || "OpenCode"
+    const label = text(connection.label) || email || "Account"
+    const status = connection.status && typeof connection.status === "object"
+      ? (connection.status as { status?: unknown }).status
+      : undefined
     accounts.push({
       id,
       label,
@@ -100,6 +100,7 @@ export async function listAccounts(integration: IntegrationLike): Promise<Resolv
       orgID: resolved?.orgID ?? "",
       token: resolved?.token ?? "",
       active: id === activeID,
+      needsAuth: status === "needs_auth",
     })
   }
   return accounts

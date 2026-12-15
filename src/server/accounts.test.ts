@@ -36,8 +36,8 @@ test("listAccounts resolves credentials, marks active id and tolerates resolve f
   }
   const accounts = await listAccounts(integration as never)
   assert.equal(accounts.length, 2)
-  assert.deepEqual(accounts[0], { id: "cred_a", label: "大号", email: "big@example.com", orgName: "大号", orgID: "org_big", token: "tok_a", active: false })
-  assert.deepEqual(accounts[1], { id: "cred_b", label: "小号", email: "", orgName: "", orgID: "", token: "", active: true })
+  assert.deepEqual(accounts[0], { id: "cred_a", label: "大号", email: "big@example.com", orgName: "大号", orgID: "org_big", token: "tok_a", active: false, needsAuth: false })
+  assert.deepEqual(accounts[1], { id: "cred_b", label: "小号", email: "", orgName: "", orgID: "", token: "", active: true, needsAuth: false })
 })
 
 test("listAccounts works when active lookup fails and activateCredential forwards id", async () => {
@@ -55,4 +55,23 @@ test("listAccounts works when active lookup fails and activateCredential forward
   await activateCredential({ async activate(input) { calls.push(input) } }, "cred_a")
   assert.deepEqual(calls, [{ credentialID: "cred_a" }])
   await assert.rejects(() => activateCredential({}, "cred_a"))
+})
+
+test("listAccounts propagates integration lookup failures, defaults labels and reports needs_auth", async () => {
+  await assert.rejects(() => listAccounts({ async get() { throw new Error("boom") } }))
+  const accounts = await listAccounts({
+    async get() {
+      return { connections: [
+        { type: "credential", id: "cred_x", method: "oauth" },
+        { type: "credential", id: "cred_y", label: "需登录", method: "oauth", status: { status: "needs_auth", message: "sign in" } },
+      ] }
+    },
+    connection: {
+      async active() { return undefined },
+      async resolve(conn: unknown) { return (conn as { id: string }).id === "cred_x" ? { type: "key", key: "tok_x" } : undefined },
+    },
+  })
+  assert.equal(accounts[0].label, "Account")
+  assert.equal(accounts[0].needsAuth, false)
+  assert.equal(accounts[1].needsAuth, true)
 })

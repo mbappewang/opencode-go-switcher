@@ -44,15 +44,18 @@ const RELEVANT_EVENTS = new Set([
   "credential.updated",
   "credential.switched",
   "integration.updated",
-  "config.updated",
 ])
 
 export function createService(deps: ServiceDeps) {
   const ttlMs = deps.ttlMs ?? 60000
   const now = deps.now ?? (() => Date.now())
   const fetchImpl = deps.fetchImpl ?? fetch
+  const lifecycle = new AbortController()
   const cache = new Map<string, { at: number; result: UsageState }>()
   const inflight = new Map<string, Promise<UsageState>>()
+  const generations = new Map<string, number>()
+  let switchChain: Promise<unknown> = Promise.resolve()
+  let disposed = false
   let emit: Emit = () => {}
 
   async function notify(reason: string): Promise<void> {
@@ -61,17 +64,29 @@ export function createService(deps: ServiceDeps) {
     } catch {}
   }
 
+  function serializeSwitch<T>(fn: () => Promise<T>): Promise<T> {
+    const run = switchChain.then(fn, fn)
+    switchChain = run.then(() => undefined, () => undefined)
+    return run
+  }
+
   async function loadUsage(account: ResolvedAccount, force: boolean): Promise<UsageState> {
     const cached = cache.get(account.id)
     if (!force && cached && now() - cached.at < ttlMs) return cached.result
-    const pending = inflight.get(account.id)
+    const pending = force ? undefined : inflight.get(account.id)
     if (pending) return pending
+    const generation = (generations.get(account.id) ?? 0) + 1
+    generations.set(account.id, generation)
     const request = (async (): Promise<UsageState> => {
       const result = await fetchGoUsage({
         token: account.token,
         orgID: account.orgID || undefined,
         fetchImpl,
+        signal: lifecycle.signal,
       })
+      const canCache = !disposed
+        && lifecycle.signal.aborted === false
+        && generations.get(account.id) === generation
       if (result.ok) {
         const limited = usageLimited(result.windows)
         const state: UsageState = {
@@ -81,17 +96,17 @@ export function createService(deps: ServiceDeps) {
           fetchedAt: now(),
           stale: false,
         }
-        cache.set(account.id, { at: now(), result: state })
+        if (canCache) cache.set(account.id, { at: now(), result: state })
         return state
       }
       if (result.kind === "unauthorized") {
         const state: UsageState = { status: "needs_login", limited: false, fetchedAt: now(), stale: false }
-        cache.set(account.id, { at: now(), result: state })
+        if (canCache) cache.set(account.id, { at: now(), result: state })
         return state
       }
       if (result.kind === "no_subscription") {
         const state: UsageState = { status: "no_subscription", limited: false, fetchedAt: now(), stale: false }
-        cache.set(account.id, { at: now(), result: state })
+        if (canCache) cache.set(account.id, { at: now(), result: state })
         return state
       }
       if (cached?.result.windows) return { ...cached.result, stale: true }
@@ -105,8 +120,7 @@ export function createService(deps: ServiceDeps) {
     }
   }
 
-  async function status(input: { force?: boolean } = {}): Promise<SwitcherState> {
-    const force = input.force === true
+  async function collectState(forceAll: boolean, forceIDs?: Set<string>): Promise<SwitcherState> {
     const accounts = await listAccounts(deps.integration)
     const states = await Promise.all(accounts.map(async (account): Promise<AccountState> => {
       const base = {
@@ -116,7 +130,9 @@ export function createService(deps: ServiceDeps) {
         orgName: account.orgName,
         active: account.active,
       }
+      if (account.needsAuth) return { ...base, credential: "needs_login" }
       if (!account.token) return { ...base, credential: "unavailable" }
+      const force = forceAll || (forceIDs?.has(account.id) ?? false)
       const usage = await loadUsage(account, force)
       const credential: CredentialState = usage.status === "needs_login" ? "needs_login" : "ok"
       return { ...base, credential, usage }
@@ -125,25 +141,33 @@ export function createService(deps: ServiceDeps) {
     return { activeCredentialID: active?.id ?? "", accounts: states }
   }
 
+  async function status(input: { force?: boolean } = {}): Promise<SwitcherState> {
+    return collectState(input.force === true)
+  }
+
   async function switchAccount(credentialID: string): Promise<SwitcherState> {
-    const accounts = await listAccounts(deps.integration)
-    const account = accounts.find((item) => item.id === credentialID)
-    if (!account) throw new SwitchError("not_found", credentialID, "Credential not found")
-    try {
-      await activateCredential(deps.credential, credentialID)
-    } catch {
-      throw new SwitchError("switch_failed", credentialID, "Could not activate credential")
-    }
-    cache.delete(credentialID)
-    await notify("switched")
-    return status()
+    return serializeSwitch(async () => {
+      const accounts = await listAccounts(deps.integration)
+      const account = accounts.find((item) => item.id === credentialID)
+      if (!account) throw new SwitchError("not_found", credentialID, "Credential not found")
+      try {
+        await activateCredential(deps.credential, credentialID)
+      } catch {
+        throw new SwitchError("switch_failed", credentialID, "Could not activate credential")
+      }
+      cache.delete(credentialID)
+      const state = await collectState(false)
+      await notify("switched")
+      return state
+    })
   }
 
   async function refresh(input: { credentialID?: string } = {}): Promise<SwitcherState> {
     if (input.credentialID) cache.delete(input.credentialID)
     else cache.clear()
     await notify("usage")
-    return status()
+    if (input.credentialID) return collectState(false, new Set([input.credentialID]))
+    return collectState(true)
   }
 
   async function handleEvent(event: unknown): Promise<boolean> {
@@ -153,7 +177,8 @@ export function createService(deps: ServiceDeps) {
     let integrationID: unknown
     if (data && typeof data === "object") {
       const record = data as Record<string, unknown>
-      integrationID = record.integrationID ?? record.integrationId ?? record.id
+      integrationID = record.integrationID ?? record.integrationId
+      if (integrationID === undefined && type === "integration.updated") integrationID = record.id
     }
     if (typeof integrationID === "string" && integrationID !== "" && integrationID !== "opencode") return false
     cache.clear()
@@ -166,8 +191,12 @@ export function createService(deps: ServiceDeps) {
   }
 
   function dispose(): void {
+    if (disposed) return
+    disposed = true
+    lifecycle.abort()
     cache.clear()
     inflight.clear()
+    generations.clear()
     emit = () => {}
   }
 

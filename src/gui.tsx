@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup } from "solid-js"
+import { Index, Show, createSignal, onCleanup } from "solid-js"
 import {
   Command,
   ComposerPill,
@@ -49,24 +49,24 @@ const FOCUS_THROTTLE_MS = 15_000
 
 const CSS = `
 .ogsw-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.ogsw-badge { font-size: 11px; line-height: 16px; padding: 1px 6px; border-radius: 999px; background: var(--v2-background-bg-accent, rgba(127,127,127,.18)); color: var(--v2-text-text-contrast, inherit); }
-.ogsw-meta { color: var(--v2-text-text-muted, #777); font-size: 12px; margin-top: 2px; word-break: break-word; }
-.ogsw-status { display: inline-block; margin-top: 6px; font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--v2-border-border-base, rgba(127,127,127,.35)); color: var(--v2-text-text-muted, #777); }
-.ogsw-status[data-tone="success"] { color: var(--v2-state-fg-success, #1a7f37); border-color: var(--v2-state-border-success, currentColor); }
-.ogsw-status[data-tone="warning"] { color: var(--v2-state-fg-warning, #9a6700); border-color: var(--v2-state-border-warning, currentColor); }
-.ogsw-status[data-tone="danger"] { color: var(--v2-state-fg-danger, #cf222e); border-color: var(--v2-state-border-danger, currentColor); }
+.ogsw-badge { font-size: 11px; line-height: 16px; padding: 1px 6px; border-radius: 999px; background: var(--v2-background-bg-accent, rgba(127,127,127,.2)); color: var(--v2-text-text-contrast, inherit); }
+.ogsw-meta { display: block; color: var(--v2-text-text-muted, currentColor); font-size: 12px; margin-top: 2px; word-break: break-word; }
+.ogsw-status { display: inline-block; margin-top: 6px; font-size: 12px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--v2-border-border-base, rgba(127,127,127,.35)); color: var(--v2-text-text-muted, currentColor); }
+.ogsw-status[data-tone="success"] { color: var(--v2-state-fg-success, currentColor); border-color: var(--v2-state-border-success, currentColor); }
+.ogsw-status[data-tone="warning"] { color: var(--v2-state-fg-warning, currentColor); border-color: var(--v2-state-border-warning, currentColor); }
+.ogsw-status[data-tone="danger"] { color: var(--v2-state-fg-danger, currentColor); border-color: var(--v2-state-border-danger, currentColor); }
 .ogsw-meters { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 420px; }
-.ogsw-meter-head { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--v2-text-text-muted, #777); }
-.ogsw-meter-pct[data-tone="danger"] { color: var(--v2-state-fg-danger, #cf222e); font-weight: 600; }
-.ogsw-meter-pct[data-tone="warning"] { color: var(--v2-state-fg-warning, #9a6700); font-weight: 600; }
-.ogsw-meter-track { height: 4px; border-radius: 999px; background: var(--v2-border-border-muted, rgba(127,127,127,.25)); overflow: hidden; margin-top: 2px; }
-.ogsw-meter-fill { height: 100%; border-radius: 999px; background: var(--v2-state-fg-success, #1a7f37); }
-.ogsw-meter-fill[data-tone="warning"] { background: var(--v2-state-fg-warning, #9a6700); }
-.ogsw-meter-fill[data-tone="danger"] { background: var(--v2-state-fg-danger, #cf222e); }
-.ogsw-meter-reset { font-size: 11px; color: var(--v2-text-text-faint, #999); margin-top: 2px; }
-.ogsw-stale { margin-top: 6px; font-size: 11px; color: var(--v2-state-fg-warning, #9a6700); }
-.ogsw-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--v2-text-text-faint, #999); padding: 0 2px; }
-.ogsw-hint { font-size: 12px; color: var(--v2-text-text-muted, #777); margin-top: 10px; line-height: 1.5; }
+.ogsw-meter-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--v2-text-text-muted, currentColor); }
+.ogsw-meter-pct[data-tone="danger"] { color: var(--v2-state-fg-danger, currentColor); font-weight: 600; }
+.ogsw-meter-pct[data-tone="warning"] { color: var(--v2-state-fg-warning, currentColor); font-weight: 600; }
+.ogsw-meter-track { height: 4px; border-radius: 999px; background: var(--v2-border-border-muted, rgba(127,127,127,.3)); overflow: hidden; margin-top: 2px; }
+.ogsw-meter-fill { height: 100%; border-radius: 999px; background: var(--v2-state-fg-success, currentColor); }
+.ogsw-meter-fill[data-tone="warning"] { background: var(--v2-state-fg-warning, currentColor); }
+.ogsw-meter-fill[data-tone="danger"] { background: var(--v2-state-fg-danger, currentColor); }
+.ogsw-meter-reset { font-size: 12px; color: var(--v2-text-text-faint, currentColor); margin-top: 2px; }
+.ogsw-stale { margin-top: 6px; font-size: 12px; color: var(--v2-state-fg-warning, currentColor); }
+.ogsw-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--v2-text-text-faint, currentColor); padding: 0 2px; }
+.ogsw-hint { font-size: 12px; color: var(--v2-text-text-muted, currentColor); margin-top: 10px; line-height: 1.5; }
 .ogsw-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 `
 
@@ -83,7 +83,11 @@ export default Plugin.define({
     const [loading, setLoading] = createSignal(true)
     const [failed, setFailed] = createSignal(false)
     const [busy, setBusy] = createSignal("")
-    let loadSeq = 0
+    let requestSeq = 0
+    let appliedSeq = 0
+    let mutationSeq = 0
+    let eventsBound = false
+    let stopEvents: (() => void) | null = null
     let lastFocusAt = 0
 
     function activeAccount(): AccountState | undefined {
@@ -116,7 +120,7 @@ export default Plugin.define({
     function usageTone(usage?: UsageState): ComposerPillTone {
       if (!usage) return "warning"
       if (usage.status === "ok") return "success"
-      if (usage.status === "rate_limited" || usage.status === "needs_login") return "danger"
+      if (usage.status === "needs_login" || usage.status === "error") return "danger"
       return "warning"
     }
 
@@ -144,54 +148,111 @@ export default Plugin.define({
       return ""
     }
 
+    function unbindEvents(): void {
+      eventsBound = false
+      if (stopEvents) {
+        try { stopEvents() } catch {}
+        stopEvents = null
+      }
+    }
+
+    function bindEvents(): void {
+      if (eventsBound) return
+      try {
+        const stop = rpc().events?.on?.("changed", () => {
+          if (!ctx.signal.aborted) void loadStatus()
+        }, { signal: ctx.signal })
+        if (typeof stop === "function") {
+          stopEvents = stop
+          eventsBound = true
+        }
+      } catch {}
+    }
+
     async function loadStatus(force = false): Promise<void> {
-      const seq = ++loadSeq
+      if (busy()) return
+      const seq = ++requestSeq
       try {
         const next = await rpc().status({ force }, { signal: ctx.signal })
-        if (seq !== loadSeq || ctx.signal.aborted) return
+        if (ctx.signal.aborted || busy() || seq <= mutationSeq || seq <= appliedSeq) return
+        appliedSeq = seq
         setState(next)
         setFailed(false)
         setLoading(false)
+        bindEvents()
       } catch {
-        if (ctx.signal.aborted || seq !== loadSeq) return
+        if (ctx.signal.aborted || busy() || seq <= mutationSeq || seq <= appliedSeq) return
         setFailed(true)
         setLoading(false)
+        unbindEvents()
       }
     }
 
     async function switchTo(credentialID: string): Promise<void> {
       if (busy()) return
       const target = accountByID(credentialID)
+      const seq = ++requestSeq
+      mutationSeq = seq
       setBusy(credentialID)
+      let failedSwitch = false
       try {
         const result = await rpc().switchAccount({ credentialID }, { signal: ctx.signal })
-        setState(result.state)
+        if (ctx.signal.aborted) return
+        if (seq >= appliedSeq) {
+          appliedSeq = seq
+          setState(result.state)
+        }
         setFailed(false)
+        bindEvents()
         ctx.toast.show({
           variant: "success",
           title: t("switchSuccess", { label: target?.label ?? credentialID }),
         })
-      } catch {
-        ctx.toast.show({ variant: "error", title: t("switchFailed") })
-        void loadStatus()
+      } catch (error) {
+        const type = error && typeof error === "object"
+          ? String((error as { type?: unknown }).type ?? "")
+          : ""
+        ctx.toast.show({
+          variant: "error",
+          title: type.includes("not_found") ? t("switchNotFound") : t("switchFailed"),
+        })
+        failedSwitch = true
       } finally {
         setBusy("")
       }
+      if (failedSwitch && !ctx.signal.aborted) void loadStatus()
     }
 
     async function refreshAccount(credentialID?: string): Promise<void> {
       if (busy()) return
+      const seq = ++requestSeq
+      mutationSeq = seq
       setBusy(credentialID ? `refresh:${credentialID}` : "refresh")
+      let failedRefresh = false
       try {
         const result = await rpc().refresh(credentialID ? { credentialID } : {}, { signal: ctx.signal })
-        setState(result.state)
+        if (ctx.signal.aborted) return
+        if (seq >= appliedSeq) {
+          appliedSeq = seq
+          setState(result.state)
+        }
         setFailed(false)
-        ctx.toast.show({ variant: "success", title: t("refreshSuccess") })
+        bindEvents()
+        const accounts = credentialID
+          ? result.state.accounts.filter((account) => account.id === credentialID)
+          : result.state.accounts
+        const staleOrFailed = accounts.some((account) => account.usage?.stale === true || account.usage?.status === "error")
+        const refreshedOk = accounts.some((account) => account.usage?.status === "ok" || account.usage?.status === "rate_limited")
+        if (staleOrFailed) ctx.toast.show({ variant: "error", title: t("refreshStale") })
+        else if (!refreshedOk) ctx.toast.show({ variant: "error", title: t("refreshFailed") })
+        else ctx.toast.show({ variant: "success", title: t("refreshSuccess") })
       } catch {
         ctx.toast.show({ variant: "error", title: t("refreshFailed") })
+        failedRefresh = true
       } finally {
         setBusy("")
       }
+      if (failedRefresh && !ctx.signal.aborted) void loadStatus()
     }
 
     ctx.add(Style, CSS)
@@ -220,12 +281,8 @@ export default Plugin.define({
       })
     }
 
-    try {
-      const stop = rpc().events?.on?.("changed", () => {
-        if (!ctx.signal.aborted) void loadStatus()
-      }, { signal: ctx.signal })
-      if (typeof stop === "function") onCleanup(stop)
-    } catch {}
+    bindEvents()
+    onCleanup(unbindEvents)
 
     ctx.add(ComposerPill, {
       id: "account",
@@ -260,7 +317,7 @@ export default Plugin.define({
         })
         rows.push({
           id: "settings",
-          label: t("accountMenuSettings"),
+          label: current && current.accounts.length > 0 ? t("accountMenuSettings") : t("openSettings"),
           icon: "settings-gear" as IconName,
           run: () => ctx.layout.settings(ctx.id),
         })
@@ -289,7 +346,8 @@ export default Plugin.define({
             ? `${short} ${percent}% · ${t("resets")} ${formatResetShort(window.resetsAt, new Date())}`
             : `${short} ${percent}%`
           const fullLabel = id === "rolling" ? t("quota5h") : id === "weekly" ? t("quotaWeekly") : t("quotaMonthly")
-          const title = `${fullLabel} ${percent}% · ${t("resets")} ${formatResetFull(window.resetsAt, locale())}`
+          const stale = activeAccount()?.usage?.stale ? ` · ${t("staleNote")}` : ""
+          const title = `${fullLabel} ${percent}% · ${t("resets")} ${formatResetFull(window.resetsAt, locale())}${stale}`
           const tone = windowTone(window)
           const base: ComposerPillView = { label, title }
           if (tone === "success") return base
@@ -310,9 +368,20 @@ export default Plugin.define({
           if (!loading() && failed()) return { label: t("unavailable"), icon: "circle-exclamation" as IconName, tone: "danger", title: t("unavailable") }
           return undefined
         }
+        if (failed()) {
+          return {
+            label: t("unavailable"),
+            icon: "circle-exclamation" as IconName,
+            tone: "warning",
+            title: `${t("unavailable")} · ${t("staleNote")}`,
+          }
+        }
         const active = activeAccount()
         if (!active) return undefined
-        if (active.usage?.windows) return undefined
+        if (active.usage?.windows) {
+          if (!active.usage.stale) return undefined
+          return { label: t("staleNote"), icon: "warning" as IconName, tone: "warning", title: `${active.label} · ${t("staleNote")}` }
+        }
         if (active.usage) {
           const key = statusKey(active.usage.status)
           const danger = active.usage.status === "needs_login" || active.usage.status === "error"
@@ -338,22 +407,33 @@ export default Plugin.define({
             <span>{props.label}</span>
             <span class="ogsw-meter-pct" data-tone={tone()}>{percent()}%</span>
           </div>
-          <div class="ogsw-meter-track">
-            <div class="ogsw-meter-fill" data-tone={tone()} style={{ width: `${percent()}%` }} />
+          <div
+            class="ogsw-meter-track"
+            role="progressbar"
+            aria-label={props.label}
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow={percent()}
+          >
+            <div class="ogsw-meter-fill" data-tone={tone()} style={{ width: `${percent()}%` }} aria-hidden="true" />
           </div>
           <div class="ogsw-meter-reset">{t("resets")} {formatResetFull(props.window.resetsAt, locale())}</div>
         </div>
       )
     }
 
-    const AccountDescription = (props: { account: AccountState }) => {
-      const usage = () => props.account.usage
+    const AccountDescription = (props: { account: () => AccountState }) => {
+      const usage = () => props.account().usage
       const windows = () => usage()?.windows
+      const meta = () => {
+        const account = props.account()
+        return [account.email, account.orgName].filter((value) => value.length > 0).join(" · ")
+      }
       return (
         <>
-          <span class="ogsw-meta">
-            {[props.account.email, props.account.orgName].filter((value) => value.length > 0).join(" · ")}
-          </span>
+          <Show when={meta().length > 0}>
+            <span class="ogsw-meta">{meta()}</span>
+          </Show>
           <Show when={usage()}>
             {(current) => (
               <div>
@@ -386,7 +466,11 @@ export default Plugin.define({
         return ctx.t("title")
       },
       get entries() {
-        return [{ id: "accounts", title: ctx.t("settingsSection") }]
+        const current = state()
+        return [
+          { id: "accounts", title: ctx.t("settingsSection") },
+          ...(current?.accounts ?? []).map((account) => ({ id: `account-${account.id}`, title: account.label })),
+        ]
       },
       render: () => {
         const latest = () => {
@@ -403,6 +487,9 @@ export default Plugin.define({
               <span>
                 {t("updatedAt")} {latest() > 0 ? new Date(latest()).toLocaleTimeString(locale()) : "—"}
               </span>
+              <Show when={failed()}>
+                <span class="ogsw-stale">{t("unavailable")}</span>
+              </Show>
             </div>
             <div class="ogsw-hint">{t("bindHint")}</div>
           </div>
@@ -419,7 +506,7 @@ export default Plugin.define({
                 disabled={busy() !== "" || state() === null}
                 onClick={() => { void refreshAccount() }}
               >
-                {t("refreshAll")}
+                {busy() === "refresh" ? t("refreshing") : t("refreshAll")}
               </ui.Button>
             }
           >
@@ -434,14 +521,14 @@ export default Plugin.define({
                   />
                 }
               >
-                <For each={state()?.accounts ?? []}>
+                <Index each={state()?.accounts ?? []}>
                   {(account) => (
                     <ui.SettingsRow
-                      id={`account-${account.id}`}
+                      id={`account-${account().id}`}
                       title={
                         <span class="ogsw-head">
-                          <span>{account.label}</span>
-                          <Show when={isCurrent(account)}>
+                          <span>{account().label}</span>
+                          <Show when={isCurrent(account())}>
                             <span class="ogsw-badge">{t("current")}</span>
                           </Show>
                         </span>
@@ -450,28 +537,28 @@ export default Plugin.define({
                     >
                       <div class="ogsw-actions">
                         <ui.Button
-                          variant={isCurrent(account) ? "neutral" : "contrast"}
+                          variant={isCurrent(account()) ? "neutral" : "contrast"}
                           size="small"
-                          disabled={isCurrent(account) || busy() !== ""}
-                          busy={busy() === account.id}
-                          onClick={() => { void switchTo(account.id) }}
+                          disabled={isCurrent(account()) || busy() !== ""}
+                          busy={busy() === account().id}
+                          onClick={() => { void switchTo(account().id) }}
                         >
-                          {isCurrent(account) ? t("current") : busy() === account.id ? t("switching") : t("switch")}
+                          {isCurrent(account()) ? t("current") : busy() === account().id ? t("switching") : t("switch")}
                         </ui.Button>
                         <ui.Button
                           variant="neutral"
                           size="small"
                           icon="refresh"
                           disabled={busy() !== ""}
-                          busy={busy() === `refresh:${account.id}`}
-                          onClick={() => { void refreshAccount(account.id) }}
+                          busy={busy() === `refresh:${account().id}`}
+                          onClick={() => { void refreshAccount(account().id) }}
                         >
                           {t("refresh")}
                         </ui.Button>
                       </div>
                     </ui.SettingsRow>
                   )}
-                </For>
+                </Index>
               </Show>
             </ui.SettingsSection>
           </ui.SettingsLayout>
@@ -485,7 +572,7 @@ export default Plugin.define({
         const account = current?.accounts[index]
         if (!account) return undefined
         return {
-          id: `switch-account-${index}`,
+          id: `switch-${account.id.replace(/[^A-Za-z0-9_-]/g, "_")}`,
           title: ctx.t("switchCommand", { label: account.label }),
           description: account.email || undefined,
           group: ctx.t("title"),

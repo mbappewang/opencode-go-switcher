@@ -19,6 +19,8 @@ test("usageLimited detects rate-limited or 100 percent", () => {
   assert.equal(usageLimited(payload.usage), false)
   assert.equal(usageLimited({ ...payload.usage, weekly: { ...payload.usage.weekly, status: "rate-limited" } }), true)
   assert.equal(usageLimited({ ...payload.usage, monthly: { ...payload.usage.monthly, percent: 100 } }), true)
+  assert.equal(usageLimited({ ...payload.usage, weekly: { ...payload.usage.weekly, status: "rate_limited" } }), true)
+  assert.equal(usageLimited({ ...payload.usage, weekly: { ...payload.usage.weekly, status: "limited" } }), true)
 })
 
 test("fetchGoUsage sends bearer/org headers and returns normalized windows", async () => {

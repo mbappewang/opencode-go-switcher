@@ -122,6 +122,7 @@ test("refresh clears selected cache and emits usage; handleEvent filters and inv
   assert.equal(await service.handleEvent({ type: "credential.switched", data: { integrationID: "opencode", credentialID: "cred_a" } }), true)
   assert.equal(emitted.at(-1)?.reason, "switched")
   assert.equal(await service.handleEvent({ type: "session.idle" }), false)
+  assert.equal(await service.handleEvent({ type: "config.updated", data: {} }), false)
 })
 
 test("concurrent status dedupes in-flight usage fetch per credential", async () => {
@@ -134,4 +135,38 @@ test("concurrent status dedupes in-flight usage fetch per credential", async () 
   release()
   await Promise.all([a, b])
   assert.equal(fetches, 2)
+})
+
+test("refresh forces fresh data even while an older poll is in flight and old response cannot overwrite cache", async () => {
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  let calls = 0
+  const fetchImpl = (async () => {
+    calls += 1
+    if (calls === 1) {
+      await gate
+      return json(200, usageBody(10))
+    }
+    return json(200, usageBody(55))
+  }) as typeof fetch
+  const { service } = setup({ fetchImpl })
+  const poll = service.status()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const refreshed = await service.refresh({ credentialID: "cred_a" })
+  assert.equal(refreshed.accounts.find((a) => a.id === "cred_a")?.usage?.windows?.monthly.percent, 55)
+  release()
+  await poll
+  const final = await service.status()
+  assert.equal(final.accounts.find((a) => a.id === "cred_a")?.usage?.windows?.monthly.percent, 55)
+})
+
+test("switchAccount serializes concurrent switches", async () => {
+  const { service, calls, emitted } = setup()
+  const first = service.switchAccount("cred_a")
+  const second = service.switchAccount("cred_b")
+  const [a, b] = await Promise.all([first, second])
+  assert.equal(a.activeCredentialID, "cred_a")
+  assert.equal(b.activeCredentialID, "cred_b")
+  assert.equal(calls.filter((c) => c.startsWith("activate:")).length, 2)
+  assert.equal(emitted.length, 2)
 })
