@@ -5,7 +5,7 @@ OpenCode: 2.5.1 (V2, desktop app + shared background server)
 
 ## Automated tests & build
 
-- `npm test` (node --experimental-strip-types --test): 26 tests passed
+- `npm test` (node --experimental-strip-types --test): 29 tests passed
   - manifest, RPC contract import
   - server usage normalization/classification/headers
   - server native account extraction & activation wrapper
@@ -13,7 +13,7 @@ OpenCode: 2.5.1 (V2, desktop app + shared background server)
   - server plugin RPC registration/event wiring/cleanup
   - GUI format helpers (same-day/cross-day reset time, clamp, tone), i18n en/zh key parity, static GUI registration & no-token-read checks
 - `npm run typecheck`: passed (`tsc -p tsconfig.json && tsc -p tsconfig.gui.json`)
-- `npm run build`: produced `dist/gui-experimental.cjs` (~17.9 kB)
+- `npm run build`: produced `dist/gui-experimental.cjs` (~20.1 kB)
 
 ## Local install in OpenCode
 
@@ -33,8 +33,26 @@ OpenCode: 2.5.1 (V2, desktop app + shared background server)
 - `refresh` 小号: returned state successfully.
 - `switchAccount` back to 小号: `GET /api/credential` confirmed 小号 active=true, 大号 active=false (original state restored).
 
+## UX review and fixes (subagent review, code-level)
+
+A fresh-context UI/UX review was run against the plugin GUI and server code. Findings triaged and fixed:
+
+- **Critical — GUI request ordering**: monotonic request/mutation sequence guards; polls started before a switch/refresh (or during a busy mutation) are dropped; mutation results always win.
+- **Critical — integration lookup failures**: `listAccounts` now propagates `integration.get` failures instead of returning an empty list, so RPC errors surface as unavailable/stale instead of "Not signed in".
+- **Important — stale/unavailable after first load**: `failed()` is kept separate from `state`; pills show an `Unavailable · May be stale` status pill and Settings shows an unavailable footer note while keeping last data; recovers on next successful load.
+- **Important — event stream after server restart**: `events.on("changed")` is bound through current `ctx.client`, unbound on load failure and re-bound after recovery; 60s polling + focus/visibility refresh remain fallbacks.
+- **Important — refresh race**: `refresh` forces a fresh fetch for the target (or all) accounts and uses per-credential request generations so an older in-flight poll can never overwrite refreshed cache; dispose aborts lifecycle requests.
+- **Important — refresh toast correctness**: refresh result state is inspected; stale/error results show `刷新失败，显示的是缓存数据` / `refreshStale` or `refreshFailed` instead of false success; needs-login results do not claim success.
+- **Important — Settings row focus**: switched `<For>` to `<Index>` so 60s state refreshes update rows in place without tearing down focus/hover.
+- **Minor fixes**: tone alignment (rate-limited = warning, needs-login/error = danger), stale marker on quota pill titles + stale status pill, accounts listed in Settings search `entries`, stable command ids derived from credentialID (`switch-<sanitized id>`), `not_found` switch error surfaced with `switchNotFound`, meter `role="progressbar"` with aria values, `.ogsw-meta` block display + omitted when empty, invalid reset short renders `—`, `toLocaleString` locale fallback, status variants `rate_limited`/`limited` recognized, non-OK response bodies cancelled, fetch aborted on plugin dispose, `config.updated` removed from handled events (OpenCode fires it per-location with empty data), `connection.status === needs_auth` honored, default label `Account`, fallback colors use `currentColor`, refresh-all label shows `refreshing`.
+- **Deferred/limitation**: `ctx.signal` subscription still bound per setup and rebound after failures (no explicit client-generation watcher beyond failure/recovery + polling); error toast wording is generic for switch failures other than `not_found`; >8 accounts beyond palette command cap remain switchable via pill menu/settings.
+
+## Re-verification after review fixes
+
+- `npm test`: 29 tests passed; `npm run typecheck`: passed; `npm run build`: produced ~20.1 kB `dist/gui-experimental.cjs`.
+- Touched `~/.config/opencode/opencode.jsonc` to trigger live reload; OpenCode log shows `loading plugin` for `.../opencode-go-switcher/src/index.ts`; live RPC `status` after reload returned: 小号 active ok (5h 12%), 大号 rate_limited.
+
 ## UX / visual verification
 
-- UX review: pending (subagent running).
 - Visual verification in the OpenCode Desktop window (composer pills row, dropdown menu, Settings page, toast, light/dark, narrow width) requires the user to confirm; no browser/desktop UI control was available to the implementation session.
-- Pending: user visual check of the five composer pills (account + 5h + weekly + monthly + status only when needed), account-menu switching, Settings page, command palette entries.
+- Pending: user visual check of the composer pills (account + 5h + weekly + monthly + status only when needed), account-menu switching, Settings page, command palette entries.
