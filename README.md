@@ -1,49 +1,186 @@
 # opencode-go-switcher
 
-OpenCode Desktop（V2）插件：在已保存的 OpenCode Go 账号之间手动全局切换，并在输入框上方显示当前账号与 5 小时 / 每周 / 每月额度。
+An OpenCode Desktop (V2) plugin that lets you switch between multiple saved **OpenCode Go** accounts from the composer and keep an eye on their 5-hour, weekly, and monthly quota.
 
-作用与 DSH 版 `dsh-opencode-go-switcher` 相同，但直接复用 OpenCode 原生凭据（`opencode` 集成下的已存账号）与 `ctx.credential.activate()`，不维护第二套 token，也不改写 OpenCode 的凭据库。
+It works with OpenCode's own credential store: accounts are added and signed in through OpenCode, and the plugin switches the active account through OpenCode's native credential activation API. No second token store, no copied credentials, no restart.
 
-## 功能
+```
+Go · Main    5h 11% · resets 18:37    Wk 10% · resets 12/22 08:00    Mo 5%
+```
 
-- 输入框上方胶囊行：
-  - 账号胶囊 `Go · 小号`：点击展开菜单，显示所有已存账号（当前账号 + 各账号额度摘要），可一键切换、刷新额度、打开设置页。
-  - `5h 9% · 重置 18:37`、`周 9% · 重置 12/22 08:00`、`月 4%`：三档额度胶囊；5h 与每周带重置时间（当天显示 `HH:mm`，跨天 `M/D HH:mm`；悬停显示完整本地日期时间），月胶囊只显示百分比。
-  - 达到 100% / 限流的胶囊用警示色和警告图标；无额度窗口时显示状态胶囊（需重新登录 / 无 Go 订阅 / 暂不可用 / 数据可能已过期）。
-- 设置页「OpenCode Go 账号」：每个账号卡片展示标签、邮箱、workspace、三档进度条/百分比/状态/完整重置时间，以及切换、刷新按钮。
-- 命令面板：`切换 OpenCode Go 账号：<账号>`（每个已存账号一个）、`刷新 OpenCode Go 额度`。
-- 切换成功/失败、刷新结果用 OpenCode 原生 toast 反馈；切换后所有会话后续请求立即使用新激活账号，无需重启。
+> Tested with OpenCode 2.5.1 on macOS. The Desktop GUI plugin API is experimental; newer OpenCode releases may require updates.
 
-## 安装（本地目录）
+## Features
 
-将插件目录加入 `~/.config/opencode/opencode.jsonc` 的 `plugins`：
+- **Quota pills above the composer**
+  - `Go · <account>`: the active account; click to open the account menu.
+  - `5h 11% · resets 18:37`: 5-hour rolling window with its reset time.
+  - `Wk 10% · resets 12/22 08:00`: weekly window with its reset time.
+  - `Mo 5%`: monthly window (percent only; full reset time is in the tooltip and Settings).
+  - Reset time format: `HH:mm` when the reset is later today (local time), otherwise `M/D HH:mm`. Hover a pill for the full local date and time.
+  - Windows at 100% / rate-limited show a warning icon and tone.
+  - When quota cannot be shown, a status pill appears instead: `Sign-in needed`, `No Go subscription`, `Unavailable`, or `May be stale`.
+- **Account menu** — click the account pill to see every saved account with a quota summary. Pick another account to switch globally, refresh quota, or open the Settings page.
+- **Settings page** — **OpenCode Go accounts** shows one card per saved account with its label, email, workspace, status badge, three quota meters (percent, status, full local reset time), and **Switch** / **Refresh** buttons. A footer shows the last update time and a **Refresh all** button.
+- **Command palette** — one `Switch OpenCode Go account: <label>` command per saved account, plus `Refresh OpenCode Go quota`.
+- **Feedback** — native toasts report switch/refresh results; a failed refresh with cached data says so instead of claiming success.
+- **Bilingual UI** — English and Chinese copy (other OpenCode locales fall back to English).
+
+## Requirements
+
+- OpenCode Desktop **2.5.1** (V2 plugin API).
+- At least one account saved under OpenCode's `opencode` integration (two or more for switching between them). Accounts need an active OpenCode Go subscription for quota to be displayed.
+- Node.js 20+ only if you build the plugin yourself (the prebuilt GUI bundle is committed in `dist/`).
+
+## Installation
+
+### Option 1 — install from GitHub with the OpenCode CLI
+
+```bash
+opencode plugin add github:mbappewang/opencode-go-switcher
+```
+
+OpenCode watches its configuration and reloads plugins live. If the pills do not appear right away, reload the window or restart OpenCode Desktop.
+
+### Option 2 — clone locally and point OpenCode at the directory
+
+```bash
+mkdir -p ~/.config/opencode/local-plugins
+git clone https://github.com/mbappewang/opencode-go-switcher.git \
+  ~/.config/opencode/local-plugins/opencode-go-switcher
+```
+
+Add the absolute path to `plugins` in `~/.config/opencode/opencode.jsonc`:
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
-    "~/dev/opencode-go-switcher"
+    "/Users/<you>/.config/opencode/local-plugins/opencode-go-switcher"
   ]
 }
 ```
 
-OpenCode 会实时加载配置；如果桌面端未立即出现胶囊，请重新加载窗口/重启 OpenCode Desktop。插件加载后可用 `opencode plugin list` 确认出现 `opencode-go-switcher`。
+Confirm it is loaded:
 
-## 账号管理
+```bash
+opencode plugin list
+# should include:
+# opencode-go-switcher   local   /Users/<you>/.config/opencode/local-plugins/opencode-go-switcher
+```
 
-- 插件列出 `OpenCode` 集成（integrationID `opencode`）下已保存的凭据账号（当前本机为 `大号`、`小号`）。
-- 新增账号或重新登录**复用 OpenCode 自带账号管理**，例如在终端执行 `opencode auth login`（或在 OpenCode 账号界面操作）。
-- 插件不保存、不记录 token：仅在服务端进程内读取 access token 用于请求额度接口，不通过 RPC、GUI 或日志暴露；不删除或修改凭据，只调用 OpenCode 的激活接口（RPC 只返回标签、邮箱、workspace 与额度数字）。
+The prebuilt `dist/gui-experimental.cjs` is committed, so no build step is needed. If you edit the source, run `npm install && npm run build`.
 
-## 限制
+## Set up your accounts
 
-- 仅支持手动全局切换，不做 429 自动切换/自动重试。
-- 仅提供 Desktop GUI + Server（不含 TUI 界面）。
-- 依赖 OpenCode V2 的实验性 GUI 插件 API；在 OpenCode 2.5.1 上开发与验证，升级 OpenCode 后如 API 变化需同步适配。
-- 额度状态来自 `https://opencode.ai/inference/go/v1/usage`；已订阅 Go 的账号显示三档百分比，未订阅的账号显示「无 Go 订阅」，需要登录或网络错误也会分别标注。
-- OpenCode 负责 token 生命周期；若某账号 access 过期，额度查询可能显示「需重新登录」，在 OpenCode 账号管理重新登录即可。
+The plugin does not implement its own login flow. Use OpenCode's native account management:
 
-## 开发
+1. Sign in to each OpenCode account you want to switch between, e.g. `opencode auth login` (or the account section in OpenCode's settings). Each account is stored as a credential on the `opencode` integration.
+2. Give the credentials recognizable labels (for example `Main` and `Alt`) in OpenCode — the plugin displays the credential's label.
+3. Check what OpenCode has saved:
+
+```bash
+opencode auth list
+opencode auth list --format json
+```
+
+The plugin lists every credential connection on the `opencode` integration. Environment-variable connections are ignored.
+
+## Usage
+
+### Switch accounts from the composer
+
+Click the account pill (`Go · <label>`) above the composer. The menu lists every saved account:
+
+- the active account is marked **Current**; selecting it does nothing,
+- selecting another account activates it globally — every session's next model request uses the new account,
+- **Refresh quota** re-reads usage for all accounts,
+- **Account settings** opens the plugin's Settings page.
+
+### Settings page
+
+Open **Settings → OpenCode Go accounts** (or use the pill menu). Each account shows:
+
+| Element | Meaning |
+| --- | --- |
+| Label + **Current** badge | The credential label from OpenCode and whether it is the active account |
+| Email / workspace | Account email and workspace name from the credential metadata |
+| Status badge | `OK`, `Rate limited`, `Sign-in needed`, `No Go subscription`, `Unavailable` |
+| 5h / weekly / monthly meters | Percent used, warning color at 80%+, danger at 100% / rate-limited, full local reset time |
+| **Switch to this account** | Activates that credential (disabled for the current account and while busy) |
+| **Refresh** | Re-fetches that account's quota |
+| **Refresh all** | Re-fetches all accounts' quota |
+| **Updated** | Time of the most recent successful quota response |
+
+A note at the bottom reminds you that adding accounts or signing in again is done through OpenCode's own account management.
+
+### Command palette
+
+- `Switch OpenCode Go account: <label>` — switches to that account (enabled when it is not already current).
+- `Refresh OpenCode Go quota` — refreshes all accounts.
+
+### Quota status reference
+
+| Status | Meaning | What to do |
+| --- | --- | --- |
+| `OK` | All three windows are below their limits | Nothing |
+| `Rate limited` | At least one window is `rate-limited` or at 100% | Wait for the reset time, switch to another account, or enable Extra Usage in the OpenCode Console |
+| `Sign-in needed` | The usage request returned 401 (credential expired/invalid) | Sign in again through OpenCode account management, or switch to this account so OpenCode can refresh it |
+| `No Go subscription` | The usage request returned 403 | This account/workspace has no OpenCode Go subscription |
+| `Unavailable` | Network, plugin, or upstream error and no cached data exists | Retry refresh; check the plugin is loaded |
+| `May be stale` | A refresh failed but a previous result is being shown | Retry when online |
+
+The plugin reads the official OpenCode usage endpoint (`https://opencode.ai/inference/go/v1/usage`) for each saved credential.
+
+## How it works
+
+One package with a Server part, a GUI part, and an RPC contract:
+
+- **Server** (`src/index.ts`, `src/server/`):
+  - lists credential connections from OpenCode's `opencode` integration (`ctx.integration.get` / `connection.active` / `connection.resolve`),
+  - reads each credential's access token in server memory only and queries the Go usage endpoint (8 s timeout), normalizing the `rolling` / `weekly` / `monthly` windows and caching results for 60 s per credential,
+  - switches accounts by calling `ctx.credential.activate({ credentialID })`, serialized against concurrent switches,
+  - subscribes to `credential.switched`, `credential.updated`, and `integration.updated` events to invalidate caches and notify the UI,
+  - never returns tokens or credential metadata outside the fields in the RPC schema.
+- **RPC** (`src/rpc.ts`): `status`, `switchAccount`, `refresh`, and a `changed` event.
+- **GUI** (`src/gui.tsx`, built to `dist/gui-experimental.cjs`): Solid components registered through `@opencode/plugin/gui`:
+  - `ComposerPill` contributions for the account pill, 5h/weekly/monthly quota pills, and the status pill,
+  - a `SettingsPage` with quota meters,
+  - reactive `Command` entries,
+  - a small injected stylesheet using OpenCode's `--v2-*` theme tokens.
+
+Switching only changes which saved credential is active. Adding, removing, or re-authenticating accounts is left to OpenCode itself.
+
+## Privacy and security
+
+- The plugin never writes, deletes, or modifies OpenCode credentials; it only calls the native activation API.
+- Access tokens are read in the Server process only to query the Go usage endpoint. Tokens are never persisted by the plugin, never returned over RPC, never sent to the GUI, and never written to logs.
+- The RPC/GUI state contains only credential IDs, labels, email/workspace names, quota numbers, reset times, and status codes.
+- The only network request the plugin makes is `GET https://opencode.ai/inference/go/v1/usage`.
+- No telemetry, no analytics, no external assets.
+
+## Limitations
+
+- **Manual switching only** — no automatic failover on 429 or quota exhaustion.
+- **Desktop GUI + Server only** — no terminal UI (TUI) part in this version.
+- **Experimental GUI API** — built and tested against OpenCode 2.5.1 and `@opencode/plugin` 2.5.1. A future OpenCode release that changes the GUI plugin API or theme tokens may need an update.
+- **Account management is OpenCode's job** — the plugin cannot add or re-authenticate accounts; use OpenCode's own flow (`opencode auth login` etc.).
+- **More than 8 accounts** — the command palette registers up to 8 per-account switch commands; additional accounts remain switchable from the pill menu and Settings page.
+- **Token refresh** — handled by OpenCode, not this plugin. If an inactive account's access token has expired, quota may show `Sign-in needed` until that account is used/refreshed by OpenCode.
+
+## Troubleshooting
+
+- **Pills don't appear**
+  - `opencode plugin list` should show `opencode-go-switcher`.
+  - Check `~/.local/share/opencode/log/opencode.log` for the plugin entry and errors.
+  - Reload the OpenCode window or restart OpenCode Desktop.
+  - Make sure the plugin path in `opencode.jsonc` is absolute and matches your clone location.
+- **Pill says `Go · Not signed in`** — no credential connection was found on the `opencode` integration. Check `opencode auth list`.
+- **Settings shows `No saved OpenCode accounts found`** — OpenCode returned an empty credential list for the integration, or the RPC failed (`Unavailable`).
+- **A status pill says `Unavailable`** — the plugin's RPC failed or the server restarted; previous data is kept and marked stale until the next successful refresh (automatic every 60 s, on window focus, or via Refresh).
+- **Quota looks stale** — the status pill shows `May be stale`; click Refresh or switch to the plugin's Settings page to refresh manually.
+
+## Development
 
 ```bash
 npm install
@@ -52,4 +189,28 @@ npm run typecheck   # tsc -p tsconfig.json && tsc -p tsconfig.gui.json
 npm run build       # vite build -> dist/gui-experimental.cjs
 ```
 
-本地目录改动后重新 `npm run build` 即可在已加载窗口热重载 GUI（服务端入口改动按 OpenCode 插件热重载规则生效）。
+Project layout:
+
+```
+src/index.ts          Server plugin entry (RPC registration, event subscription)
+src/rpc.ts            RPC contract and JSON schemas
+src/server/accounts.ts   Read/activate OpenCode credentials
+src/server/usage.ts      Go usage request, normalization, classification
+src/server/service.ts    Cache, refresh/in-flight guards, switch serialization, events
+src/gui.tsx           GUI plugin (ComposerPill, SettingsPage, Command, Style)
+src/gui/format.ts     Reset time/percent/tone helpers
+src/gui/i18n.ts       English and Chinese copy
+src/gui/icons/switcher.svg  Plugin icon
+dist/gui-experimental.cjs   Built GUI bundle (committed)
+docs/VERIFICATION.md  Local verification record
+```
+
+To use a local checkout while editing, add the directory path to `~/.config/opencode/opencode.jsonc` as shown above. `npm run build -- --watch` rebuilds the GUI bundle on every change; OpenCode reloads the plugin's GUI in every window on rebuild. Restart OpenCode Desktop or reload the plugin if the Server part changed.
+
+## Verification
+
+See [`docs/VERIFICATION.md`](docs/VERIFICATION.md) for automated test results, live RPC switching checks, and the review history.
+
+## License
+
+No license has been added yet. If you plan to reuse or redistribute this code, contact the repository owner.
