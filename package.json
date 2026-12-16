@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "license": "MIT",
   "description": "Switch OpenCode Go accounts and show 5h / weekly / monthly quota in OpenCode Desktop.",
   "exports": {
     ".": "./src/index.ts",
@@ -12,7 +13,8 @@
   "files": [
     "src",
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node --experimental-strip-types --test $(find src -name '*.test.ts')",

@@ -213,4 +213,4 @@ See [`docs/VERIFICATION.md`](docs/VERIFICATION.md) for automated test results, l
 
 ## License
 
-No license has been added yet. If you plan to reuse or redistribute this code, contact the repository owner.
+[MIT](LICENSE) © mbappewang
