@@ -7,23 +7,36 @@ import { dirname, join } from "node:path"
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const read = (p: string) => readFileSync(join(root, p), "utf8")
 
-test("package manifest declares server, gui and rpc entries", () => {
+test("package manifest declares server, rpc and Psychoscript GUI entries", () => {
   const pkg = JSON.parse(read("package.json"))
   assert.equal(pkg.name, "opencode-go-switcher")
   assert.equal(pkg.type, "module")
   assert.equal(pkg.exports["."], "./src/index.ts")
   assert.equal(pkg.exports["./rpc"], "./src/rpc.ts")
-  assert.equal(pkg.exports["./gui-experimental"], "./dist/gui-experimental.cjs")
-  assert.ok(pkg.scripts.test && pkg.scripts.typecheck && pkg.scripts.build)
+  assert.equal(pkg.exports["./gui-experimental"], "./gui/plugin.toml")
+  assert.ok(pkg.scripts.test && pkg.scripts.typecheck)
   assert.equal(pkg.dependencies?.["@opencode/plugin"], undefined)
+  assert.ok(pkg.files.includes("gui"))
 })
 
-test("required plugin source and built-in files exist", () => {
-  for (const file of ["vite.config.ts", "tsconfig.json", "tsconfig.gui.json", "src/index.ts", "src/gui.tsx", "src/rpc.ts", "src/gui/icons/switcher.svg", "README.md"]) {
+test("required plugin source and GUI files exist", () => {
+  for (const file of [
+    "tsconfig.json",
+    "src/index.ts",
+    "src/rpc.ts",
+    "gui/plugin.toml",
+    "gui/init.js",
+    "gui/format.js",
+    "gui/locales/en.json",
+    "gui/locales/zh.json",
+    "gui/icons/switcher.svg",
+    "README.md",
+    "LICENSE",
+  ]) {
     assert.ok(existsSync(join(root, file)), `missing ${file}`)
   }
-  assert.match(read("src/gui/icons/switcher.svg"), /^<svg[\s>]/)
-  assert.match(read("src/gui/icons/switcher.svg"), /currentColor/)
+  assert.match(read("gui/icons/switcher.svg"), /^<svg[\s>]/)
+  assert.match(read("gui/icons/switcher.svg"), /currentColor/)
 })
 
 test("rpc contract exports the Switcher definition", async () => {

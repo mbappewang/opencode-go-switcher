@@ -1,5 +1,43 @@
 # Verification record — opencode-go-switcher
 
+## Update — OpenCode Desktop 2.6.3 (Rune / Psychoscript) migration
+
+Date: 2026-12-18
+OpenCode: 2.6.3 (desktop app + shared background server; plugin contract 1.20)
+
+OpenCode 2.6 dropped the Electron/Solid `.cjs` GUI bundles. The server half and RPC contract were kept as-is; the GUI was rewritten as a Psychoscript window plugin under `gui/`.
+
+### Changes
+
+- `gui/plugin.toml`: Psychoscript manifest (`id = "opencode-go-switcher"`, `version = "0.2.0"`, `contract = "1.20"`, `capabilities = ["server-write"]`).
+- `gui/init.js`: CommonJS window half using `@opencode/plugin` (`defineWindow`) and `@opencode/ui`; composer pills (`AddComposerPill`), Settings page with a `Refresh all` header action (`AddSettingsPage` + `renderActions`), command palette entries (`AddCommand`), RPC via `Server.RpcAsync`, keeping the request/mutation ordering guards. The current account's card shows a `Current` badge without a redundant switch button.
+- `gui/format.js`, `gui/locales/{en,zh}.json`, `gui/icons/*.svg`: ported from `src/gui/` (icons are standalone `currentColor` SVG files).
+- `package.json`: `exports["./gui-experimental"]` now points to `./gui/plugin.toml`; removed Vite/Solid/build scripts; `@opencode/plugin` 2.6.3 devDependency; `npm test` runs `node --test` tests under `tests/` plus the existing `src/**/*.test.ts` (with `--experimental-strip-types`).
+- Removed `src/gui.tsx`, `src/gui/`, `vite.config.ts`, `tsconfig.gui.json`, `dist/gui-experimental.cjs`.
+
+### Automated checks
+
+- `npm test`: 35 tests passed (server/RPC suites unchanged; format helpers, locale parity and manifest/static GUI checks added).
+- `npm run typecheck`: passed.
+- Host resolution: `resolveModule("opencode-go-switcher/gui-experimental", <repo>)` resolves to `gui/plugin.toml`.
+
+### Headless app renders (real OpenCode 2.6.3 app binary, fixture scene)
+
+- `OpenCode --plugin-index --plugin-dir <dir>` lists `opencode-go-switcher 0.2.0 (contract 1.20, Dev, On)` and the `refresh` command.
+- `--plugin-dir <gui> --scene session --snap ...` renders the composer pills with fixture RPC state (`Go · Main`, `5h 11% · resets ...`, `Wk 84% ...`, `Mo 100%` with warning/danger tones) — see `docs/screenshots/composer-pills.png`.
+- Settings page (`Layout.OpenSettings("opencode-go-switcher")`) renders account cards, meters, the `Refresh all` action and the footer — see `docs/screenshots/settings.png`.
+- Both screenshots used a temporary copy of `gui/` with a stub `callRpc` returning fixture accounts; no real credentials appear in them.
+
+### Live service
+
+- Server half still loads and answers: `POST /api/rpc/opencode-go-switcher/status` returns the live account state with HTTP 200.
+- The running shared service keeps the old package exports (Node caches `package.json` per process), so its log still shows the old `dist/gui-experimental.cjs` warning until OpenCode Desktop / `opencode service restart` reloads the plugin. After restart the app asks once to trust the new manifest (`server-write`).
+- Pending user verification after restart: real-account pills, account menu interaction, switch/refresh toasts, command palette entries.
+
+---
+
+## Original record — OpenCode 2.5.1
+
 Date: 2026-12-16
 OpenCode: 2.5.1 (V2, desktop app + shared background server)
 

@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "opencode-go-switcher"
+name = "OpenCode Go Switcher"
+version = "0.2.0"
+contract = "1.20"
+description = "Switch OpenCode Go accounts and see 5-hour, weekly and monthly quota in OpenCode Desktop."
+license = "MIT"
+capabilities = ["server-write"]
